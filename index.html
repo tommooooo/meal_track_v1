@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MealLog – Tracker pasti (locale/offline)</title>
+<style>
+  :root{
+    --bg: #f7f7f9;
+    --fg: #111;
+    --muted:#666;
+    --card:#fff;
+    --accent:#2563eb;
+    --danger:#dc2626;
+    --chip:#e5e7eb;
+    --badge-colazione:#f59e0b;
+    --badge-pranzo:#10b981;
+    --badge-cena:#ef4444;
+    --badge-spuntino:#6366f1;
+    --focus:#111;
+    --border:#e5e7eb;
+    --shadow:0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.08);
+  }
+  [data-theme="dark"]{
+    --bg:#0b0d10;
+    --fg:#e8eaed;
+    --muted:#a3a3a3;
+    --card:#12151a;
+    --accent:#60a5fa;
+    --danger:#f87171;
+    --chip:#1f2937;
+    --border:#1f2937;
+    --shadow:none;
+    --focus:#e8eaed;
+  }
+  html,body{height:100%}
+  body{
+    margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Arial,sans-serif;
+    background:var(--bg); color:var(--fg);
+  }
+  .container{max-width:900px;margin:0 auto;padding:16px}
+  header.header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .title-wrap{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-size:20px;margin:0}
+  .today{color:var(--muted)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  button{
+    appearance:none;border:1px solid var(--border); background:var(--card); color:var(--fg);
+    padding:8px 10px;border-radius:10px; cursor:pointer; box-shadow:var(--shadow);
+  }
+  button.primary{background:var(--accent);border-color:transparent;color:white}
+  button.danger{background:var(--danger);border-color:transparent;color:#fff}
+  button.ghost{background:transparent}
+  button.icon{padding:6px 8px}
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible{
+    outline:2px solid var(--focus); outline-offset:2px;
+  }
+  .grid{display:grid; gap:12px; grid-template-columns:1fr}
+  section.card{
+    background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; box-shadow:var(--shadow);
+  }
+  section.card h2{margin:0 0 10px 0; font-size:16px}
+  form .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  form .row{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (max-width:740px){ form .row3{grid-template-columns:1fr} }
+  label{display:block; font-weight:600; margin-bottom:4px}
+  input[type="date"], select, textarea{
+    width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:transparent; color:var(--fg);
+  }
+  textarea{min-height:70px; resize:vertical}
+  .small{font-size:12px}
+  .muted{color:var(--muted)}
+  .divider{height:1px;background:var(--border);margin:12px 0}
+  .badge{display:inline-block; padding:2px 8px; font-size:12px; border-radius:999px; border:1px solid var(--border)}
+  .badge.colazione{background:color-mix(in srgb, var(--badge-colazione) 18%, transparent); color:var(--fg)}
+  .badge.pranzo{background:color-mix(in srgb, var(--badge-pranzo) 18%, transparent)}
+  .badge.cena{background:color-mix(in srgb, var(--badge-cena) 18%, transparent)}
+  .badge.spuntino{background:color-mix(in srgb, var(--badge-spuntino) 18%, transparent)}
+  .group-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){.group-grid{grid-template-columns:1fr}}
+  .group-col h3{margin:0 0 6px 0;font-size:15px}
+  .item{
+    background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px; box-shadow:var(--shadow);
+    display:grid; gap:6px;
+  }
+  .head{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
+  .meta{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .date{color:var(--muted)}
+  .rating{font-size:18px}
+  .actions{display:flex; gap:6px}
+  .desc{white-space:pre-wrap}
+  .sr-only{position:absolute; left:-10000px; top:auto; width:1px; height:1px; overflow:hidden}
+  /* EDITOR INLINE */
+  .editor{display:grid; gap:8px}
+  .editor .row2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  @media (max-width:700px){ .editor .row2{grid-template-columns:1fr}}
+  /* PRINT: show only #print-area */
+  @media print{
+    body *{visibility:hidden !important; box-shadow:none !important}
+    #print-area, #print-area *{visibility:visible !important}
+    #print-area{position:absolute; top:0; left:0; padding:0; border:none}
+    :root{--bg:#fff; --fg:#000}
+    a, button, summary{display:none !important}
+    details[open] > *{display:block !important}
+  }
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <header class="header">
+    <div class="title-wrap">
+      <h1 aria-label="Titolo Applicazione">MealLog</h1>
+      <span class="today" id="todayLabel"></span>
+      <span class="small muted">• tutto locale, nessun tracking</span>
+    </div>
+    <div class="toolbar">
+      <button id="themeToggle" title="Tema chiaro/scuro" aria-label="Cambia tema">🌓</button>
+      <button id="printBtn" title="Stampa raggruppamento" aria-label="Stampa">🖨️</button>
+    </div>
+  </header>
+
+  <!-- NUOVO PASTO -->
+  <section class="card" aria-labelledby="h-form">
+    <h2 id="h-form">Nuovo pasto</h2>
+    <form id="mealForm">
+      <div class="row3">
+        <div>
+          <label for="fDate">Data</label>
+          <input type="date" id="fDate" required />
+        </div>
+        <div>
+          <label for="fMeal">Pasto</label>
+          <select id="fMeal">
+            <option value="colazione">Colazione</option>
+            <option value="pranzo">Pranzo</option>
+            <option value="cena" selected>Cena</option>
+            <option value="spuntino">Spuntino</option>
+          </select>
+        </div>
+        <div>
+          <label for="fRating">Valutazione</label>
+          <select id="fRating" aria-label="Leggero o pesante">
+            <option value="1">🙂 leggero</option>
+            <option value="2">😮‍💨 pesante</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="fDesc">Descrizione</label>
+          <textarea id="fDesc" placeholder="Es. pasta al pomodoro, insalata, acqua" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+        <button type="submit" class="primary">Aggiungi</button>
+        <button type="button" id="resetForm" class="ghost">Pulisci</button>
+        <div class="small muted" style="margin-left:auto">Scorciatoie: <kbd>N</kbd> nuovo • <kbd>Ctrl</kbd>+<kbd>S</kbd> salva</div>
+      </div>
+    </form>
+  </section>
+
+  <!-- RAGGRUPPAMENTO -->
+  <section class="card" aria-labelledby="h-group">
+    <h2 id="h-group">Raggruppa per leggerezza</h2>
+    <div class="small muted" style="margin-bottom:6px">Visualizza i pasti suddivisi in “leggeri” e “pesanti”.</div>
+
+    <div id="print-area">
+      <div class="group-grid">
+        <div class="group-col">
+          <h3>🙂 Leggeri (<span id="countLight">0</span>)</h3>
+          <div id="groupLight" class="group-list" aria-live="polite"></div>
+        </div>
+        <div class="group-col">
+          <h3>😮‍💨 Pesanti (<span id="countHeavy">0</span>)</h3>
+          <div id="groupHeavy" class="group-list" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+    <button id="exportBtn">Esporta JSON</button>
+    <input id="importFile" type="file" accept="application/json" class="sr-only" />
+    <button id="importBtn">Importa JSON</button>
+    <button id="resetAll" class="danger">Svuota tutto</button>
+    <details style="margin-left:auto">
+      <summary>Help</summary>
+      <div class="small" style="max-width: 70ch">
+        <p><strong>Inserimento:</strong> imposta data, pasto (default: Cena), descrizione e scegli “leggero/pesante”.</p>
+        <p><strong>Raggruppamento:</strong> i pasti sono automaticamente ordinati e mostrati nelle due colonne “leggeri” e “pesanti”.</p>
+        <p><strong>Modifica/Elimina:</strong> usa i pulsanti accanto a ogni voce. <kbd>Ctrl</kbd>+<kbd>S</kbd> salva quando stai modificando.</p>
+        <p><strong>Backup:</strong> “Esporta JSON” scarica lo stato. “Importa JSON” ripristina (sostituisce interamente l’archivio).</p>
+        <p><strong>Stampa:</strong> “🖨️” stampa solo il raggruppamento (layout pulito).</p>
+        <p><strong>Scorciatoie:</strong> <kbd>N</kbd> nuovo • <kbd>Ctrl</kbd>+<kbd>S</kbd> salva corrente.</p>
+        <p><strong>Privacy:</strong> dati nel tuo browser (<code>localStorage</code>), completamente offline.</p>
+      </div>
+    </details>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Utilities ----------
+  const qs  = (s, el=document)=>el.querySelector(s);
+  const STORAGE_KEY = "meallog.v2"; // versione senza tag
+  const THEME_KEY = "meallog.theme";
+
+  const state = loadState();
+
+  function todayStr(){
+    const d=new Date();
+    const y=d.getFullYear();
+    const m=String(d.getMonth()+1).padStart(2,'0');
+    const da=String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${da}`;
+  }
+  function parseDateStr(s){
+    const [y,m,d]=s.split('-').map(Number);
+    return new Date(y, m-1, d, 12, 0, 0, 0); // local-noon per stabilità tz
+  }
+  function uuid(){
+    if (crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c=>{
+      const r=Math.random()*16|0, v=c==='x'?r:(r&0x3|0x8); return v.toString(16);
+    });
+  }
+  function toISO(d){ return new Date(d).toISOString(); }
+  function fmtISO(iso){ try{ return new Date(iso).toLocaleString(); }catch{ return iso; } }
+  function formatDateHuman(s){
+    const d=parseDateStr(s);
+    return d.toLocaleDateString(undefined,{weekday:'short', day:'2-digit', month:'2-digit', year:'numeric'});
+  }
+  function ratingIcon(val){ return Number(val)===2 ? "😮‍💨" : "🙂"; }
+  function capitalize(s){ return s ? s.charAt(0).toUpperCase()+s.slice(1) : s; }
+  function setTheme(theme){
+    document.body.setAttribute('data-theme', theme);
+    localStorage.setItem(THEME_KEY, theme);
+  }
+  function getTheme(){ return localStorage.getItem(THEME_KEY)||'light'; }
+  function toggleTheme(){ setTheme((document.body.getAttribute('data-theme')||'light')==='dark'?'light':'dark'); }
+
+  function saveState(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+    }catch(e){ console.error(e); alert("Errore salvataggio (localStorage)."); }
+    render();
+  }
+  function loadState(){
+    let items=[];
+    try{
+      const raw=localStorage.getItem(STORAGE_KEY);
+      if (raw){ items=JSON.parse(raw)||[]; }
+    }catch(e){ console.error(e); }
+    return { items: (items||[]).map(x=>({
+      id: x.id||uuid(),
+      date: x.date||todayStr(),
+      mealType: ['colazione','pranzo','cena','spuntino'].includes(x.mealType)?x.mealType:'cena',
+      description: x.description||'',
+      rating: Number(x.rating)||1,
+      createdAt: x.createdAt||toISO(new Date()),
+      updatedAt: x.updatedAt||x.createdAt||toISO(new Date())
+    })) };
+  }
+
+  // ---------- DOM init ----------
+  qs('#todayLabel').textContent = new Date().toLocaleDateString(undefined, {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+  qs('#fDate').value = todayStr();
+  setTheme(getTheme());
+
+  // ---------- Event wiring ----------
+  qs('#themeToggle').addEventListener('click', toggleTheme);
+  qs('#printBtn').addEventListener('click', ()=>window.print());
+
+  // Add meal
+  qs('#mealForm').addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const date=qs('#fDate').value || todayStr();
+    const meal=qs('#fMeal').value;
+    const desc=(qs('#fDesc').value||'').trim();
+    const rating=Number(qs('#fRating').value||1);
+    if (!desc){
+      alert('Inserisci una descrizione (anche breve).');
+      qs('#fDesc').focus();
+      return;
+    }
+    const now=new Date().toISOString();
+    state.items.push({
+      id: uuid(),
+      date, mealType: meal,
+      description: desc,
+      rating,
+      createdAt: now,
+      updatedAt: now
+    });
+    // reset minimo
+    qs('#fDesc').value='';
+    qs('#fMeal').value='cena';
+    qs('#fRating').value='1';
+    saveState();
+  });
+
+  qs('#resetForm').addEventListener('click', ()=>{
+    qs('#fDate').value=todayStr();
+    qs('#fMeal').value='cena';
+    qs('#fDesc').value='';
+    qs('#fRating').value='1';
+  });
+
+  // Export / Import / Reset
+  qs('#exportBtn').addEventListener('click', ()=>{
+    const payload = JSON.stringify({ items: state.items }, null, 2);
+    const blob = new Blob([payload], {type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=`MealLog_backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  });
+  qs('#importBtn').addEventListener('click', ()=>qs('#importFile').click());
+  qs('#importFile').addEventListener('change', (e)=>{
+    const file=e.target.files[0]; if(!file) return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const data=JSON.parse(reader.result);
+        const arr = Array.isArray(data) ? data : (Array.isArray(data.items)? data.items : []);
+        if (!confirm('Importare e sostituire l’archivio attuale?')) return;
+        state.items = (arr||[]).map(x=>({
+          id: x.id||uuid(),
+          date: x.date||todayStr(),
+          mealType: ['colazione','pranzo','cena','spuntino'].includes(x.mealType)?x.mealType:'cena',
+          description: x.description||'',
+          rating: Number(x.rating)||1,
+          createdAt: x.createdAt||toISO(new Date()),
+          updatedAt: x.updatedAt||x.createdAt||toISO(new Date())
+        }));
+        saveState();
+        alert('Import completato.');
+      }catch(err){
+        alert('File non valido.');
+        console.error(err);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value='';
+  });
+  qs('#resetAll').addEventListener('click', ()=>{
+    if (!confirm('Svuotare tutto? (azione irreversibile senza backup)')) return;
+    state.items=[]; saveState();
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e)=>{
+    // Evita che la scorciatoia "N" interferisca quando stai scrivendo
+    if (e.key.toLowerCase()==='n' && !e.ctrlKey && !e.metaKey){
+      const t = e.target;
+      if (t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) {
+        return; // consenti di digitare "n"
+      }
+      e.preventDefault();
+      window.scrollTo({top:0, behavior:'smooth'});
+      qs('#fDesc').focus();
+      return;
+    }
+    // Ctrl/Cmd+S -> salva editor o form (comportamento invariato)
+    if (e.key.toLowerCase()==='s' && (e.ctrlKey||e.metaKey)){
+      e.preventDefault();
+      const editor=document.querySelector('.item .editor');
+      if (editor){
+        editor.querySelector('.save-edit')?.click();
+      }else{
+        const desc=qs('#fDesc').value.trim();
+        if (desc) qs('#mealForm').requestSubmit();
+      }
+    }
+  });
+
+  // ---------- Rendering ----------
+  function render(){
+    renderGrouping();
+  }
+
+  function sortItems(items){
+    return [...items].sort((a,b)=>{
+      if (a.date===b.date){
+        return new Date(b.createdAt)-new Date(a.createdAt);
+      }
+      return parseDateStr(b.date)-parseDateStr(a.date);
+    });
+  }
+
+  function mealBadgeClass(type){ return `badge ${type}`; }
+
+  function renderGrouping(){
+    const items=sortItems(state.items);
+    const light=items.filter(x=>Number(x.rating)===1);
+    const heavy=items.filter(x=>Number(x.rating)===2);
+
+    // counts
+    qs('#countLight').textContent = light.length;
+    qs('#countHeavy').textContent = heavy.length;
+
+    // render lists
+    const lightWrap = qs('#groupLight'); lightWrap.innerHTML='';
+    const heavyWrap = qs('#groupHeavy'); heavyWrap.innerHTML='';
+
+    light.forEach(it=> lightWrap.appendChild(renderGroupItem(it)));
+    heavy.forEach(it=> heavyWrap.appendChild(renderGroupItem(it)));
+  }
+
+  function renderGroupItem(it){
+    const el=document.createElement('article'); el.className='item'; el.dataset.id=it.id;
+
+    const head=document.createElement('div'); head.className='head';
+    const left=document.createElement('div'); left.className='meta';
+    const badge=document.createElement('span'); badge.className=mealBadgeClass(it.mealType); badge.textContent=capitalize(it.mealType);
+    const date=document.createElement('span'); date.className='date'; date.textContent=formatDateHuman(it.date);
+    const rating=document.createElement('span'); rating.className='rating'; rating.title=Number(it.rating)===1?'leggero':'pesante'; rating.textContent=ratingIcon(it.rating);
+    left.append(badge, date, rating);
+
+    const right=document.createElement('div'); right.className='actions';
+    const editBtn=mkBtn('Modifica','✏️','icon');
+    const delBtn=mkBtn('Elimina','🗑️','icon');
+    right.append(editBtn, delBtn);
+
+    head.append(left, right);
+
+    const desc=document.createElement('div'); desc.className='desc'; desc.textContent=it.description;
+
+    const times=document.createElement('div'); times.className='small muted';
+    times.textContent = `Creato: ${fmtISO(it.createdAt)} • Aggiornato: ${fmtISO(it.updatedAt)}`;
+
+    el.append(head, desc, times);
+
+    editBtn.addEventListener('click', ()=>enterEdit(el, it));
+    delBtn.addEventListener('click', ()=>{
+      if (!confirm('Eliminare questo pasto?')) return;
+      state.items = state.items.filter(x=>x.id!==it.id);
+      saveState();
+    });
+
+    return el;
+  }
+
+  function enterEdit(container, it){
+    container.innerHTML='';
+    const editor=document.createElement('div'); editor.className='editor';
+    editor.innerHTML=`
+      <div class="row2">
+        <div>
+          <label>Data
+            <input type="date" class="e-date" value="${it.date}">
+          </label>
+        </div>
+        <div>
+          <label>Pasto
+            <select class="e-meal">
+              <option value="colazione">Colazione</option>
+              <option value="pranzo">Pranzo</option>
+              <option value="cena">Cena</option>
+              <option value="spuntino">Spuntino</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div>
+        <label>Descrizione
+          <textarea class="e-desc" rows="3" spellcheck="false"></textarea>
+        </label>
+      </div>
+      <div class="row2">
+        <div>
+          <label>Valutazione
+            <select class="e-rating">
+              <option value="1">🙂 leggero</option>
+              <option value="2">😮‍💨 pesante</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:end;justify-content:flex-end">
+          <button type="button" class="save-edit primary">Salva</button>
+          <button type="button" class="cancel-edit ghost">Annulla</button>
+        </div>
+      </div>
+      <div class="small muted">ID: ${it.id}</div>
+    `;
+    container.appendChild(editor);
+    // set values
+    qs('.e-meal', editor).value=it.mealType;
+    qs('.e-desc', editor).value=it.description;
+    qs('.e-rating', editor).value=String(it.rating);
+
+    qs('.save-edit', editor).addEventListener('click', ()=>{
+      const nd=qs('.e-date', editor).value||it.date;
+      const nm=qs('.e-meal', editor).value;
+      const nds=qs('.e-desc', editor).value.trim();
+      if (!nds){ alert('La descrizione non può essere vuota.'); return; }
+      const nrat=Number(qs('.e-rating', editor).value||1);
+      const now=new Date().toISOString();
+      Object.assign(it, {date:nd, mealType:nm, description:nds, rating:nrat, updatedAt:now});
+      saveState();
+    });
+    qs('.cancel-edit', editor).addEventListener('click', render);
+  }
+
+  function mkBtn(title, text, cls){
+    const b=document.createElement('button'); b.type='button'; b.title=title; b.setAttribute('aria-label', title);
+    b.className=(cls?cls+' ':'') + 'btn'; b.textContent=text; return b;
+  }
+
+  // ---------- First render ----------
+  render();
+
+})();
+</script>
+</body>
+</html>
